@@ -51,6 +51,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: List-Check-APK
@@ -76,9 +77,9 @@ jobs:
             adb install -r -g app-debug.apk || { adb logcat -d -t 300; exit 1; }
             adb shell am start -W -n com.embeddtk.listcheck/.MainActivity
             sleep 5
-            adb shell input keyevent 23
+            python .github/scripts/open-scanner.py
             sleep 5
-            adb shell dumpsys activity activities | grep -E 'mResumedActivity.*DpadCaptureActivity'
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity.*DpadCaptureActivity' || { adb shell dumpsys activity activities; adb logcat -d -s AndroidRuntime chromium CameraManager; exit 1; }
             adb shell input keyevent 22
             adb shell input keyevent 21
             adb shell input keyevent 23
