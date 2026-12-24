@@ -1,0 +1,29 @@
+name: Verify published APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-apk.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Validate public download, archive, manifest and signatures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: giteyid-design/scn
+        run: |
+          gh release download v1.0-test --pattern List-Check.apk
+          wc -c List-Check.apk
+          sha256sum List-Check.apk
+          unzip -t List-Check.apk | tail -1
+          TOOLS_DIR=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$TOOLS_DIR/apksigner" verify --verbose List-Check.apk
+          "$TOOLS_DIR/aapt2" dump badging List-Check.apk | head -20
