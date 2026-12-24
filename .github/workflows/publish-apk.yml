@@ -1,0 +1,29 @@
+name: Publish APK download
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-apk.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: List-Check-APK
+          path: apk
+          github-token: ${{ github.token }}
+          repository: giteyid-design/scn
+          run-id: 51680937056
+      - name: Publish installable APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: giteyid-design/scn
+        run: |
+          cp apk/app-debug.apk apk/List-Check.apk
+          gh release create v1.0-test apk/List-Check.apk --target 6e06cf776c29edaec8d6f19ee2703290d385306d --prerelease --title "List Check 1.0 - Android test APK" --notes "Small-screen D-pad barcode checker. Install List-Check.apk. Android 7 or later with a current Android System WebView. Includes 4,118 list entries and updates from list.embeddtk.com. Build and Android lint passed. Test camera and D-pad behavior on your phone. This is a debug-signed test build."
+          gh api repos/giteyid-design/scn/releases/tags/v1.0-test --jq '{url: .html_url, assets: [.assets[] | {name, size, state, browser_download_url}]}'
