@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
                     .setDesiredBarcodeFormats("UPC_A", "EAN_13", "EAN_8")
                     .setOrientationLocked(false)
                     .setBeepEnabled(false)
-                    .setPrompt("Aim at barcode. OK: light / Back: cancel")
+                    .setPrompt("Left/Right: zoom | OK: light | Back: cancel")
                     .initiateScan();
             });
         }
