@@ -25,7 +25,7 @@ The embedded web interface uses the same tested lookup engine as the web version
 
 ## Status
 
-The Android project is prepared, but has not been compiled in the current workspace because Java and the Android SDK are unavailable. The build workflow runs Android lint and fails if an APK is not produced. Physical camera and D-pad testing are still needed on the actual phone.
+The APK was compiled successfully with Android lint on GitHub Actions on December 24, 2026. Download the List-Check-APK artifact from https://github.com/giteyid-design/scn/actions/runs/51680937056 and extract app-debug.apk to install it. Physical camera and D-pad testing are still needed on the actual phone.
 
 The native scanner uses ZXing Android Embedded (Apache 2.0): https://github.com/journeyapps/zxing-android-embedded
 The Gradle 8.9 wrapper files were obtained from the official gradle/gradle repository, tag v8.9.0 (Apache 2.0).
