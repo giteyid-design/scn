@@ -1,0 +1,43 @@
+name: Android 11 install test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/android11-test.yml']
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download published APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: giteyid-design/scn
+        run: gh release download v1.0-test --pattern List-Check.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and launch on Android 11
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell getprop ro.build.version.release
+            adb logcat -c
+            adb install -r List-Check.apk || { adb logcat -d -t 300; exit 1; }
+            adb shell am start -W -n com.embeddtk.listcheck/.MainActivity
+            sleep 5
+            adb shell pidof com.embeddtk.listcheck
+            adb logcat -d -s AndroidRuntime chromium
