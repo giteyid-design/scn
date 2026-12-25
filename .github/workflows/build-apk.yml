@@ -25,8 +25,14 @@ jobs:
           java-version: '17'
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: list-check-debug-signing-v1
+          path: .debug-signing/list-check.jks
+          key: list-check-debug-signing-v2
+      - name: Prepare reusable test signing key
+        run: |
+          mkdir -p .debug-signing
+          if [ ! -f .debug-signing/list-check.jks ]; then
+            keytool -genkeypair -keystore .debug-signing/list-check.jks -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=List Check Debug,O=Android,C=US"
+          fi
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
@@ -59,7 +65,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Download previous version for upgrade test
+      - name: Download previous version for reinstall test
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: giteyid-design/scn
@@ -80,6 +86,7 @@ jobs:
           script: |
             adb logcat -c
             adb install -r -g List-Check-1.1.apk
+            adb uninstall com.embeddtk.listcheck
             adb install -r -g app-debug.apk || { adb logcat -d -t 300; exit 1; }
             adb shell wm size 240x320
             adb shell wm density 160
@@ -122,5 +129,5 @@ jobs:
         run: |
           cp app-debug.apk List-Check-1.2.apk
           sha256sum List-Check-1.2.apk
-          gh release create v1.2-test List-Check-1.2.apk --target "${{ github.sha }}" --prerelease --title "List Check 1.2 - contrast scanning" --notes "Auto contrast stretches camera grayscale levels; B/W contrast uses a local black/white threshold. Up/Down changes scan mode, Left/Right zooms, OK toggles the light. Enhanced reads require two matching results and existing barcode checksums. Original grayscale decoding remains available. Tested using low-contrast and uneven-lighting barcode fixtures, plus a 240x320 Android 11 emulator including upgrade from 1.1. Actual XP3900 camera performance still needs testing."
+          gh release create v1.2-test List-Check-1.2.apk --target "${{ github.sha }}" --prerelease --title "List Check 1.2 - contrast scanning" --notes "Auto contrast stretches camera grayscale levels; B/W contrast uses a local black/white threshold. Up/Down changes scan mode, Left/Right zooms, OK toggles the light. Enhanced reads require two matching results and existing barcode checksums. Original grayscale decoding remains available. Tested using low-contrast and uneven-lighting barcode fixtures, plus a 240x320 Android 11 emulator including reinstall from 1.1. Uninstall the previous test app before installing 1.2 because its signing key changed. Actual XP3900 camera performance still needs testing."
           gh api repos/giteyid-design/scn/releases/tags/v1.2-test --jq '{url: .html_url, assets: [.assets[] | {name, size, state, browser_download_url}]}'
