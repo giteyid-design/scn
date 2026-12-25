@@ -29,13 +29,19 @@ The scanner requests the largest supported preview up to 1280 pixels per side an
 
 Software zoom helps framing but cannot recover missing image detail. For blurry barcodes, move slightly farther away; for shiny packaging, change the angle to reduce glare.
 
+## Contrast scanning in 1.2
+
+Up/Down cycles Normal, Auto contrast and B/W contrast. The selected mode is remembered. Auto contrast is the default: it first runs the original grayscale decoder, then stretches each image row's useful grayscale range and periodically tries local black/white thresholding. B/W contrast always tries the local threshold after an unsuccessful original read. Enhanced reads need two matching results within two seconds, with the existing barcode format and checksum checks.
+
+B/W mode also requests a monochrome preview when the camera advertises that effect. On cameras without that effect the preview can remain in color; the decoding pipeline still processes grayscale and black/white pixels. No images are uploaded. Contrast enhancement can help faint bars or uneven lighting; it cannot recover detail lost to blur or inadequate camera resolution.
+
 ## Installation
 
-Download the APK from the repository Releases page. Uninstall the old 1.0 test app first: 1.1 uses a new debug signing key. Product data remains available from the bundled list and online update URL. The CI workflow caches the new test signing key; cache loss can require another reinstall. Production releases should use a persistent owner-controlled signing key.
+Download the APK from the repository Releases page. Uninstall the previous test app before installing 1.2: the earlier signing-key cache did not persist. Version 1.2 explicitly uses a test keystore under .debug-signing/list-check.jks, cached by the build workflow. Product data remains available from the bundled list and online update URL. The CI workflow caches the explicit test signing key; cache loss can require another reinstall. Production releases should use a persistent owner-controlled signing key.
 
 ## Status
 
-Version 1.1 passed compilation, unit tests, all 4,118 barcode lookup checks, Android lint, signature verification and an Android 11 emulator install/camera-controls smoke test. Download https://github.com/giteyid-design/scn/releases/download/v1.1-test/List-Check-1.1.apk. Physical barcode-reading performance still needs testing on the XP3900.
+Version 1.2 passed compilation, 11 unit tests including low-contrast and uneven-lighting fixtures, all 4,118 barcode lookup checks, Android lint, signature verification, and a 240x320 Android 11 emulator reinstall/camera-controls smoke test. Download https://github.com/giteyid-design/scn/releases/download/v1.2-test/List-Check-1.2.apk. Physical barcode-reading performance still needs testing on the XP3900.
 
 The native scanner uses ZXing Android Embedded (Apache 2.0): https://github.com/journeyapps/zxing-android-embedded
 The Gradle 8.9 wrapper files were obtained from the official gradle/gradle repository, tag v8.9.0 (Apache 2.0).
