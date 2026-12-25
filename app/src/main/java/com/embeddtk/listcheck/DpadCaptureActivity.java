@@ -2,26 +2,25 @@ package com.embeddtk.listcheck;
 
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.hardware.Camera;
+import java.util.concurrent.atomic.AtomicInteger;
 import android.util.DisplayMetrics;
 import android.view.KeyEvent;
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.DecodeHintType;
 import com.journeyapps.barcodescanner.BarcodeView;
 import com.journeyapps.barcodescanner.CameraPreview;
 import com.journeyapps.barcodescanner.CaptureActivity;
 import com.journeyapps.barcodescanner.DecoratedBarcodeView;
-import com.journeyapps.barcodescanner.DefaultDecoderFactory;
 import com.journeyapps.barcodescanner.Size;
 import com.journeyapps.barcodescanner.camera.CameraSettings;
-import java.util.Arrays;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 public class DpadCaptureActivity extends CaptureActivity {
     private DecoratedBarcodeView scanner;
     private boolean light;
+    private boolean hasFlash;
+    private final AtomicInteger contrastMode = new AtomicInteger(ContrastDecoderFactory.AUTO);
+    private final String[] modeNames = {"Normal", "Auto contrast", "B/W contrast"};
     private String zoomText = "Starting camera";
 
     @Override protected DecoratedBarcodeView initializeContent() {
@@ -31,6 +30,10 @@ public class DpadCaptureActivity extends CaptureActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        hasFlash = getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH);
+        int savedMode = getSharedPreferences("scanner", MODE_PRIVATE)
+            .getInt("contrast_mode", ContrastDecoderFactory.AUTO);
+        contrastMode.set(Math.max(0, Math.min(2, savedMode)));
         // CaptureManager initializes from the intent during super.onCreate().
         // Apply our settings afterwards, before onResume opens the camera.
         CameraSettings settings = scanner.getCameraSettings();
@@ -43,10 +46,7 @@ public class DpadCaptureActivity extends CaptureActivity {
         DisplayMetrics screen = getResources().getDisplayMetrics();
         preview.setFramingRectSize(new Size((int)(screen.widthPixels * 0.95f),
             (int)(screen.heightPixels * 0.45f)));
-        Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);
-        hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
-        scanner.setDecoderFactory(new DefaultDecoderFactory(Arrays.asList(
-            BarcodeFormat.UPC_A, BarcodeFormat.EAN_13, BarcodeFormat.EAN_8), hints, null, 0));
+        scanner.setDecoderFactory(new ContrastDecoderFactory(contrastMode));
 
         scanner.getStatusView().setTextSize(11);
         scanner.getStatusView().setMaxLines(4);
@@ -56,7 +56,7 @@ public class DpadCaptureActivity extends CaptureActivity {
         });
         preview.addStateListener(new CameraPreview.StateListener() {
             @Override public void previewSized() { }
-            @Override public void previewStarted() { changeZoom(0); }
+            @Override public void previewStarted() { changeZoom(0); applyPreviewEffect(); }
             @Override public void previewStopped() { }
             @Override public void cameraError(Exception error) { }
             @Override public void cameraClosed() { }
@@ -66,8 +66,8 @@ public class DpadCaptureActivity extends CaptureActivity {
 
     private void updateStatus() {
         if (isFinishing() || isDestroyed()) return;
-        scanner.setStatusText(zoomText + " | Left/Right zoom\nOK: light "
-            + (light ? "on" : "off") + " | Back: cancel");
+        scanner.setStatusText(modeNames[contrastMode.get()] + " (Up/Down)\n" + zoomText + " | Left/Right zoom\nOK: light "
+            + (hasFlash ? (light ? "on" : "off") : "unavailable") + " | Back: cancel");
     }
 
     private void changeZoom(int direction) {
@@ -86,7 +86,29 @@ public class DpadCaptureActivity extends CaptureActivity {
         });
     }
 
+    private void applyPreviewEffect() {
+        if (!scanner.getBarcodeView().isPreviewActive()) return;
+        scanner.changeCameraParameters(parameters -> {
+            List<String> effects = parameters.getSupportedColorEffects();
+            String effect = contrastMode.get() == ContrastDecoderFactory.BLACK_WHITE
+                ? Camera.Parameters.EFFECT_MONO : Camera.Parameters.EFFECT_NONE;
+            if (effects != null && effects.contains(effect)) parameters.setColorEffect(effect);
+            return parameters;
+        });
+    }
+
     @Override public boolean onKeyDown(int code, KeyEvent event) {
+        if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) {
+            if (event.getRepeatCount() == 0) {
+                int step = code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1;
+                contrastMode.set((contrastMode.get() + step + 3) % 3);
+                getSharedPreferences("scanner", MODE_PRIVATE).edit()
+                    .putInt("contrast_mode", contrastMode.get()).apply();
+                applyPreviewEffect();
+                updateStatus();
+            }
+            return true;
+        }
         if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
             if (event.getRepeatCount() == 0 || event.getRepeatCount() % 3 == 0)
                 changeZoom(code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
@@ -94,9 +116,9 @@ public class DpadCaptureActivity extends CaptureActivity {
         }
         if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
             if (event.getRepeatCount() == 0 && scanner != null) {
-                if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)) {
+                if (hasFlash) {
                     if (light) scanner.setTorchOff(); else scanner.setTorchOn();
-                } else scanner.setStatusText(zoomText + " | Left/Right zoom\nNo camera light | Back: cancel");
+                } else updateStatus();
             }
             return true;
         }
@@ -104,7 +126,8 @@ public class DpadCaptureActivity extends CaptureActivity {
     }
 
     @Override public boolean onKeyUp(int code, KeyEvent event) {
-        if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
+        if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+            || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
             || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) return true;
         return super.onKeyUp(code, event);
     }
